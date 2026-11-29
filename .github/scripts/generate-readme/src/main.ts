@@ -15,12 +15,14 @@ const extensions = [
   'lottie',
 ]
 
-function arrayChunk([...array]: string[], size = 1) {
+const IMAGES_PER_ROW = 3
+
+function arrayChunk([...array]: string[]) {
   return array.reduce<string[][]>(
     (accumulator, _, index) =>
-      index % size
+      index % IMAGES_PER_ROW
         ? accumulator
-        : [...accumulator, array.slice(index, index + size)],
+        : [...accumulator, array.slice(index, index + IMAGES_PER_ROW)],
     []
   )
 }
@@ -180,7 +182,7 @@ function main() {
     (file) =>
       `<a href="icons/${file}"><img src="icons/${file}" title="${file}" alt="${file}" width="100px" /><br>${file}</a>`
   )
-  const emojiImages = arrayChunk(emojiImgTags, 3)
+  const emojiImages = arrayChunk(emojiImgTags)
     .map((chunk: any[]) => chunk.join(' | '))
     .map((chunk: string) => `| ${chunk} |`)
     .join('\n')
@@ -188,7 +190,7 @@ function main() {
     (file) =>
       `<a href="stickers/${file}"><img src="stickers/${file}" title="${file}" alt="${file}" width="100px" /><br>${file}</a>`
   )
-  const stickerImages = arrayChunk(stickerImgTags, 3)
+  const stickerImages = arrayChunk(stickerImgTags)
     .map((chunk: any[]) => chunk.join(' | '))
     .map((chunk: string) => `| ${chunk} |`)
     .join('\n')
