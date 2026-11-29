@@ -94,7 +94,13 @@ async function crawl(
     fs.mkdirSync(output, { recursive: true })
   }
 
-  const newDownloadedItems: DownloadedItem[] = []
+  const fetched: {
+    item: EmojiWithGuild | StickerWithGuild
+    path: string
+    data: ArrayBuffer
+    hash: string
+  }[] = []
+  let failureCount = 0
   for (const item of items.flat()) {
     const path =
       `${
@@ -106,18 +112,39 @@ async function crawl(
       '{format}',
       () => getUrlExtension(item)
     )
-    const data = await axios.get(emojiUrl, {
-      responseType: 'arraybuffer',
-      validateStatus: () => true,
-    })
-    if (data.status !== 200) {
+    try {
+      const data = await axios.get<ArrayBuffer>(emojiUrl, {
+        responseType: 'arraybuffer',
+        validateStatus: () => true,
+      })
+      if (data.status !== 200) {
+        throw new Error(`unexpected status ${data.status}`)
+      }
+      fetched.push({
+        item,
+        path,
+        data: data.data,
+        hash: await getHash(data.data),
+      })
+    } catch (error) {
       console.warn(`failed to download ${emojiUrl}`)
       console.warn(item)
-      process.exitCode = 1
-      continue
+      console.warn(error instanceof Error ? error.message : error)
+      failureCount++
     }
-    const hash = await getHash(data.data)
+  }
 
+  if (failureCount > 0) {
+    console.warn(
+      `${failureCount} item(s) failed to download; no changes were applied to ${target}`
+    )
+    process.exitCode = 1
+    console.timeEnd(`crawl(${target})`)
+    return
+  }
+
+  const newDownloadedItems: DownloadedItem[] = []
+  for (const { item, path, data, hash } of fetched) {
     const downloadedItem = downloadedItems.find((e) => e.id === item.id)
     if (downloadedItem !== undefined) {
       // Already downloaded
@@ -133,7 +160,7 @@ async function crawl(
       // Hash changed
       if (downloadedItem.hash !== hash) {
         console.log(`update ${item.name}`)
-        fs.writeFileSync(path, data.data)
+        fs.writeFileSync(path, Buffer.from(data))
         downloadedItem.hash = hash
       }
       newDownloadedItems.push(downloadedItem)
@@ -142,7 +169,7 @@ async function crawl(
 
     // Not downloaded yet
     console.log(`download ${item.name}`)
-    fs.writeFileSync(path, data.data)
+    fs.writeFileSync(path, Buffer.from(data))
     newDownloadedItems.push({
       id: item.id,
       name: item.name,
@@ -152,7 +179,7 @@ async function crawl(
     })
   }
 
-  // Delete downloaded files not re-fetched in this run (removed on Discord, or failed to download)
+  // Reached only when every fetch succeeded, so a missing id means removed on Discord
   for (const downloadedItem of downloadedItems) {
     if (newDownloadedItems.some((e) => e.id === downloadedItem.id)) {
       continue
