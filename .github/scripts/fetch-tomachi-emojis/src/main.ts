@@ -4,6 +4,8 @@ import yargs from 'yargs'
 import { hideBin } from 'yargs/helpers'
 import { getEmojis, getStickers } from './lib'
 import { DownloadedItem, EmojiWithGuild, StickerWithGuild } from './models'
+import { applyFetched, FetchedItem } from './apply'
+import { assignPaths } from './paths'
 import crypto from 'node:crypto'
 import sharp from 'sharp'
 
@@ -29,17 +31,6 @@ function getUrlExtension(emoji: EmojiWithGuild | StickerWithGuild) {
   return 'format_type' in emoji && emoji.format_type === 3 ? 'lottie' : 'png'
 }
 
-function getFileExtension(emoji: EmojiWithGuild | StickerWithGuild) {
-  if ('animated' in emoji && emoji.animated) {
-    return 'gif'
-  }
-  // https://discord.com/developers/docs/resources/sticker#sticker-object-sticker-format-types
-  if ('format_type' in emoji && emoji.format_type === 2) {
-    return 'apng'
-  }
-  return 'format_type' in emoji && emoji.format_type === 3 ? 'lottie' : 'png'
-}
-
 function getHash(data: ArrayBuffer): Promise<string> {
   return new Promise<string>((resolve, reject) => {
     const hash = crypto.createHash('sha256')
@@ -55,15 +46,6 @@ function getHash(data: ArrayBuffer): Promise<string> {
         resolve(hash.digest('hex'))
       })
   })
-}
-
-function sanitizeName(name: string) {
-  // Replace characters that are invalid in file names
-  const invalidChars = ['\\', '/', ':', '*', '?', '"', '<', '>', '|']
-  for (const c of invalidChars) {
-    name = name.replaceAll(c, '_')
-  }
-  return name
 }
 
 async function crawl(
@@ -94,20 +76,9 @@ async function crawl(
     fs.mkdirSync(output, { recursive: true })
   }
 
-  const fetched: {
-    item: EmojiWithGuild | StickerWithGuild
-    path: string
-    data: ArrayBuffer
-    hash: string
-  }[] = []
+  const fetched: FetchedItem[] = []
   let failureCount = 0
   for (const item of items.flat()) {
-    const path =
-      `${
-        output.endsWith('/')
-          ? output.slice(0, Math.max(0, output.length - 1))
-          : output
-      }/${sanitizeName(item.name)}.` + getFileExtension(item)
     const emojiUrl = URL.replace('{id}', () => item.id).replace(
       '{format}',
       () => getUrlExtension(item)
@@ -122,7 +93,6 @@ async function crawl(
       }
       fetched.push({
         item,
-        path,
         data: data.data,
         hash: await getHash(data.data),
       })
@@ -143,50 +113,21 @@ async function crawl(
     return
   }
 
-  const newDownloadedItems: DownloadedItem[] = []
-  for (const { item, path, data, hash } of fetched) {
-    const downloadedItem = downloadedItems.find((e) => e.id === item.id)
-    if (downloadedItem !== undefined) {
-      // Already downloaded
-      // Update if it differs from the existing image
-
-      // Name changed
-      if (downloadedItem.name !== item.name) {
-        console.log(`rename ${downloadedItem.name} -> ${item.name}`)
-        fs.renameSync(downloadedItem.path, path)
-        downloadedItem.name = item.name
-      }
-
-      // Hash changed
-      if (downloadedItem.hash !== hash) {
-        console.log(`update ${item.name}`)
-        fs.writeFileSync(path, Buffer.from(data))
-        downloadedItem.hash = hash
-      }
-      newDownloadedItems.push(downloadedItem)
-      continue
-    }
-
-    // Not downloaded yet
-    console.log(`download ${item.name}`)
-    fs.writeFileSync(path, Buffer.from(data))
-    newDownloadedItems.push({
-      id: item.id,
-      name: item.name,
-      path,
-      hash,
-      server: item.server,
-    })
+  try {
+    assignPaths(
+      fetched.map((f) => f.item),
+      output
+    )
+  } catch (error) {
+    console.warn(error instanceof Error ? error.message : error)
+    console.warn(`path assignment failed; no changes were applied to ${target}`)
+    process.exitCode = 1
+    console.timeEnd(`crawl(${target})`)
+    return
   }
 
   // Reached only when every fetch succeeded, so a missing id means removed on Discord
-  for (const downloadedItem of downloadedItems) {
-    if (newDownloadedItems.some((e) => e.id === downloadedItem.id)) {
-      continue
-    }
-    console.log(`delete ${downloadedItem.name}`)
-    fs.unlinkSync(downloadedItem.path)
-  }
+  const newDownloadedItems = applyFetched(fetched, downloadedItems, output)
 
   fs.writeFileSync(filePath, JSON.stringify(newDownloadedItems, null, 2))
   console.timeEnd(`crawl(${target})`)
