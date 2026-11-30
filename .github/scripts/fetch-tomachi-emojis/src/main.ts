@@ -130,6 +130,16 @@ async function crawl(
   const newDownloadedItems = applyFetched(fetched, downloadedItems, output)
 
   fs.writeFileSync(filePath, JSON.stringify(newDownloadedItems, null, 2))
+
+  const missingPaths = newDownloadedItems
+    .filter((e) => !fs.existsSync(e.path))
+    .map((e) => e.path)
+  if (missingPaths.length > 0) {
+    console.warn(
+      `${missingPaths.length} record(s) in ${filePath} have no asset file: ${missingPaths.join(', ')}`
+    )
+    process.exitCode = 1
+  }
   console.timeEnd(`crawl(${target})`)
 }
 
