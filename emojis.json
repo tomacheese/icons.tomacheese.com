@@ -1392,7 +1392,7 @@
   {
     "id": "928287437107642368",
     "name": "tomacat",
-    "path": "../../../icons/tomacat.png",
+    "path": "../../../icons/tomacat-928287437107642368.png",
     "hash": "dd5c423f86da3b794e53547daf0542a0fd9123d6f2a26e2371ca4444da49cdc9",
     "server": {
       "id": "844380625645600778",
@@ -1792,7 +1792,7 @@
   {
     "id": "977459056614723584",
     "name": "tomaphone",
-    "path": "../../../icons/tomaphone.png",
+    "path": "../../../icons/tomaphone-977459056614723584.png",
     "hash": "ec4fcb46201b915f8396ee37b1d787aa749e69e5cddb43ec2c70015ce23b65f3",
     "server": {
       "id": "929935925335711836",
@@ -4402,7 +4402,7 @@
   {
     "id": "1134422136761614436",
     "name": "tomafile",
-    "path": "../../../icons/tomafile.png",
+    "path": "../../../icons/tomafile-1134422136761614436.png",
     "hash": "52347d8c1cdecadf9a4395f0b193d3a52af85691033976ce3278d45ad237ae74",
     "server": {
       "id": "1134120019744264312",
