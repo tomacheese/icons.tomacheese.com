@@ -2,50 +2,18 @@ import axios from 'axios'
 import fs from 'node:fs'
 import yargs from 'yargs'
 import { hideBin } from 'yargs/helpers'
-import { getEmojis, getStickers } from './lib'
-import { DownloadedItem, EmojiWithGuild, StickerWithGuild } from './models'
+import { getEmojis, getHash, getStickers } from './lib'
+import { DownloadedItem } from './models'
 import { applyFetched, FetchedItem } from './apply'
-import { assignPaths } from './paths'
-import crypto from 'node:crypto'
-import sharp from 'sharp'
+import { assignPaths, getDownloadUrl } from './paths'
 
 const config = {
   EMOJI: {
-    URL: 'https://cdn.discordapp.com/emojis/{id}.{format}',
     METHOD: getEmojis,
   },
   STICKER: {
-    URL: 'https://cdn.discordapp.com/stickers/{id}.{format}',
     METHOD: getStickers,
   },
-}
-
-function getUrlExtension(emoji: EmojiWithGuild | StickerWithGuild) {
-  if ('animated' in emoji && emoji.animated) {
-    return 'gif'
-  }
-  // https://discord.com/developers/docs/resources/sticker#sticker-object-sticker-format-types
-  if ('format_type' in emoji && emoji.format_type === 2) {
-    return 'png'
-  }
-  return 'format_type' in emoji && emoji.format_type === 3 ? 'lottie' : 'png'
-}
-
-function getHash(data: ArrayBuffer): Promise<string> {
-  return new Promise<string>((resolve, reject) => {
-    const hash = crypto.createHash('sha256')
-    sharp(data)
-      .raw()
-      .toBuffer((error, data) => {
-        // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
-        if (error) {
-          reject(error)
-          return
-        }
-        hash.update(data)
-        resolve(hash.digest('hex'))
-      })
-  })
 }
 
 async function crawl(
@@ -57,7 +25,7 @@ async function crawl(
 ) {
   console.log(`crawl(${target})`)
   console.time(`crawl(${target})`)
-  const { URL, METHOD } = config[target]
+  const { METHOD } = config[target]
   const items = await Promise.all(
     Object.entries(guildIds).map((v) => {
       const guildName = v[1]
@@ -79,10 +47,7 @@ async function crawl(
   const fetched: FetchedItem[] = []
   let failureCount = 0
   for (const item of items.flat()) {
-    const emojiUrl = URL.replace('{id}', () => item.id).replace(
-      '{format}',
-      () => getUrlExtension(item)
-    )
+    const emojiUrl = getDownloadUrl(item)
     try {
       const data = await axios.get<ArrayBuffer>(emojiUrl, {
         responseType: 'arraybuffer',
@@ -94,7 +59,7 @@ async function crawl(
       fetched.push({
         item,
         data: data.data,
-        hash: await getHash(data.data),
+        hash: getHash(data.data),
       })
     } catch (error) {
       console.warn(`failed to download ${emojiUrl}`)
@@ -156,16 +121,18 @@ interface MainOptions {
 async function main(options: MainOptions) {
   const { output, targetGuildsPath, emojisPath, stickersPath } = options
 
-  if (process.env.DISCORD_TOKEN === undefined) {
-    console.warn('DISCORD_TOKEN is not set')
+  const token = process.env.DISCORD_TOKEN
+  if (token === undefined || token === '') {
+    console.error('DISCORD_TOKEN is not set')
+    process.exitCode = 1
     return
   }
 
   if (!fs.existsSync(targetGuildsPath)) {
-    console.warn('targetGuilds.json does not exist')
+    console.error(`targetGuilds file does not exist: ${targetGuildsPath}`)
+    process.exitCode = 1
     return
   }
-  const token: string = process.env.DISCORD_TOKEN
   const guildIds: Record<string, string> = JSON.parse(
     fs.readFileSync(targetGuildsPath, 'utf8')
   )
