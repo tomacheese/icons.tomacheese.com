@@ -1,5 +1,15 @@
 import axios from 'axios'
+import crypto from 'node:crypto'
 import { Emoji, EmojiWithGuild, Sticker, StickerWithGuild } from './models'
+
+/**
+ * Hashes the downloaded bytes themselves, so any change to the file (frames,
+ * dimensions, timing, format) changes the hash.
+ * @returns SHA-256 hex digest
+ */
+export function getHash(data: ArrayBuffer): string {
+  return crypto.createHash('sha256').update(Buffer.from(data)).digest('hex')
+}
 
 export async function getEmojis(
   token: string,

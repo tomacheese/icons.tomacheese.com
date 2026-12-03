@@ -8,7 +8,33 @@ export function getFileExtension(emoji: EmojiWithGuild | StickerWithGuild) {
   if ('format_type' in emoji && emoji.format_type === 2) {
     return 'apng'
   }
-  return 'format_type' in emoji && emoji.format_type === 3 ? 'lottie' : 'png'
+  if ('format_type' in emoji && emoji.format_type === 3) {
+    return 'lottie'
+  }
+  return 'format_type' in emoji && emoji.format_type === 4 ? 'gif' : 'png'
+}
+
+/**
+ * Returns the Discord URL to download the item's image from.
+ *
+ * GIF stickers are not served by the CDN host, and Lottie stickers use the
+ * `json` extension rather than the saved `lottie` one.
+ */
+export function getDownloadUrl(emoji: EmojiWithGuild | StickerWithGuild) {
+  if (!('format_type' in emoji)) {
+    return `https://cdn.discordapp.com/emojis/${emoji.id}.${emoji.animated ? 'gif' : 'png'}`
+  }
+  switch (emoji.format_type) {
+    case 3: {
+      return `https://cdn.discordapp.com/stickers/${emoji.id}.json`
+    }
+    case 4: {
+      return `https://media.discordapp.net/stickers/${emoji.id}.gif`
+    }
+    default: {
+      return `https://cdn.discordapp.com/stickers/${emoji.id}.png`
+    }
+  }
 }
 
 export function sanitizeName(name: string) {
