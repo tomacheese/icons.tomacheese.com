@@ -26,5 +26,5 @@
     "typescript": "6.0.3",
     "yargs": "18.2.0"
   },
-  "packageManager": "pnpm@12.25.1"
+  "packageManager": "pnpm@12.26.0"
 }
