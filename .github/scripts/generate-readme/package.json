@@ -24,7 +24,7 @@
     "prettier": "3.10.2",
     "tsx": "4.23.15",
     "typescript": "6.0.3",
-    "yargs": "18.2.0"
+    "yargs": "18.2.1"
   },
   "packageManager": "pnpm@12.28.0"
 }
